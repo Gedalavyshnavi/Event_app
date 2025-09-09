@@ -21,6 +21,10 @@ mongoose
 const Event = require("./models/Event");
 const Booking = require("./models/Booking");
 
+/* =======================
+   📌 BOOKINGS
+======================= */
+
 // ✅ Create New Booking
 app.post("/api/bookings", async (req, res) => {
   try {
@@ -41,7 +45,9 @@ app.post("/api/bookings", async (req, res) => {
     }
 
     if (event.bookedSeats + numTickets > event.totalSeats) {
-      return res.status(409).json({ message: `Only ${event.totalSeats - event.bookedSeats} seats left.` });
+      return res.status(409).json({
+        message: `Only ${event.totalSeats - event.bookedSeats} seats left.`,
+      });
     }
 
     const newBooking = new Booking({
@@ -74,6 +80,10 @@ app.get("/api/bookings/user/:email", async (req, res) => {
     res.status(500).json({ message: "Error fetching user bookings" });
   }
 });
+
+/* =======================
+   📌 EVENTS
+======================= */
 
 // ✅ Create Event
 app.post("/api/events", async (req, res) => {
@@ -116,27 +126,22 @@ app.post("/api/events", async (req, res) => {
   }
 });
 
-// ✅ Filter Events by Category and Date (Improved)
+// ✅ Filter Events by Category (Case-insensitive)
 app.get("/api/events", async (req, res) => {
   try {
-    const { category, date } = req.query;
+    const { category } = req.query;
+    let query = {};
 
-    const query = {};
-    if (category) query.category = { $regex: new RegExp(category, "i") };
-
-    // ✅ Proper date filtering (whole day match)
-    if (date) {
-      const dayStart = new Date(date);
-      const dayEnd = new Date(date);
-      dayEnd.setDate(dayEnd.getDate() + 1);
-      query.date = { $gte: dayStart, $lt: dayEnd };
+    if (category) {
+      // Case-insensitive regex match
+      query.category = { $regex: new RegExp(`^${category}$`, "i") };
     }
 
     const events = await Event.find(query);
     res.json(events);
-  } catch (error) {
-    console.error("❌ GET /api/events error:", error.message);
-    res.status(500).json({ error: "Internal server error" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Server error");
   }
 });
 
@@ -152,7 +157,9 @@ app.delete("/api/events/:id", async (req, res) => {
   }
 });
 
-// ✅ Health Check
+/* =======================
+   📌 SERVER STATUS
+======================= */
 app.get("/", (req, res) => {
   res.send("MERN Booking API is running!");
 });

@@ -1,11 +1,12 @@
 // App.jsx
 import React, { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import AddEventForm from "./components/AddEventForm";
 import EventCard from "./components/EventCard";
 import SearchFilters from "./components/SearchFilters";
 import BookingForm from "./components/BookingForm";
 import Login from "./pages/Login";
+import CategoryPage from "./pages/CategoryPage";
 import "./index.css";
 
 function Home() {
@@ -301,17 +302,18 @@ function Home() {
   );
 }
 
-function App() {
+export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/" element={<Home />} />
+        {/* Dynamic category route */}
+        <Route path="/:category" element={<CategoryPage />} />
+        {/* Other routes */}
         <Route path="/add-event" element={<AddEventForm />} />
         <Route path="/book" element={<BookingForm />} />
         <Route path="/login" element={<Login />} />
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }
-
-export default App;
