@@ -4,15 +4,22 @@ const router = express.Router();
 const Booking = require("../models/Booking");
 const Event = require("../models/Event");
 
-// ✅ POST: Book an event with logging
+//  POST: Book an event with logging
 router.post("/", async (req, res) => {
-  console.log("📥 Incoming new booking:", req.body); // 👈 Add this debug log
+  console.log("📥 Incoming new booking:", req.body);
 
   try {
-    const { eventId, userId, numberOfTickets, email } = req.body;
+    let { eventId, userId, numberOfTickets, email } = req.body;
+
+    // Convert tickets to number (in case frontend sends string)
+    numberOfTickets = Number(numberOfTickets);
 
     if (!eventId || !userId || !numberOfTickets || !email) {
       return res.status(400).json({ error: "Missing required booking fields" });
+    }
+
+    if (isNaN(numberOfTickets) || numberOfTickets <= 0) {
+      return res.status(400).json({ error: "Invalid number of tickets" });
     }
 
     const event = await Event.findById(eventId);
@@ -47,9 +54,10 @@ router.post("/", async (req, res) => {
 router.get("/:userId", async (req, res) => {
   const { userId } = req.params;
   try {
-    const bookings = await Booking.find({ userId });
+    const bookings = await Booking.find({ userId }).populate("eventId");
     res.status(200).json(bookings);
   } catch (error) {
+    console.error("❌ Get Bookings Error:", error.message);
     res.status(500).json({ message: "Server Error", error: error.message });
   }
 });
@@ -65,20 +73,28 @@ router.delete("/:id", async (req, res) => {
       return res.status(404).json({ message: "Booking not found" });
     }
 
+    // Decrement bookedSeats if booking existed
     if (deletedBooking.eventId && deletedBooking.numberOfTickets) {
       await Event.findByIdAndUpdate(
         deletedBooking.eventId,
         { $inc: { bookedSeats: -deletedBooking.numberOfTickets } },
         { new: true }
       );
-      console.log(`🎯 Booked seats decremented for Event ID: ${deletedBooking.eventId} by ${deletedBooking.numberOfTickets}`);
+      console.log(
+        `🎯 Booked seats decremented for Event ID: ${deletedBooking.eventId} by ${deletedBooking.numberOfTickets}`
+      );
     } else {
-      console.warn(`⚠️ Booking ${bookingId} cancelled, but no eventId or numberOfTickets found.`);
+      console.warn(
+        `⚠️ Booking ${bookingId} cancelled, but no eventId or numberOfTickets found.`
+      );
     }
 
-    res.status(200).json({ message: "Booking cancelled successfully", deletedBooking });
+    res.status(200).json({
+      message: "Booking cancelled successfully",
+      deletedBooking,
+    });
   } catch (err) {
-    console.error("❌ Cancel Booking Error:", err);
+    console.error("❌ Cancel Booking Error:", err.message);
     res.status(500).json({ message: "Server Error", error: err.message });
   }
 });
@@ -97,9 +113,21 @@ router.patch("/:id/cancel", async (req, res) => {
       return res.status(404).json({ message: "Booking not found" });
     }
 
-    res.status(200).json({ message: "Booking status updated to cancelled successfully", booking });
+    // Also free up the seats if status changed to cancelled
+    if (booking.eventId && booking.numberOfTickets) {
+      await Event.findByIdAndUpdate(
+        booking.eventId,
+        { $inc: { bookedSeats: -booking.numberOfTickets } },
+        { new: true }
+      );
+    }
+
+    res.status(200).json({
+      message: "Booking status updated to cancelled successfully",
+      booking,
+    });
   } catch (error) {
-    console.error("❌ Error updating booking status:", error);
+    console.error("❌ Error updating booking status:", error.message);
     res.status(500).json({ message: "Server Error", error: error.message });
   }
 });
